@@ -105,6 +105,59 @@ The version 6.1 (NARC Singularity 6.1) is the current strongest version, Not yet
 | `NARC Singularity 6.1 ` | 3643 (approx) | ______| 
 
 
+## Tournament: every major NARC version
+
+A round-robin tournament between every major NARC version, some NARC-derived engines (DarkReality, CeylonDemon)
+and AngrySanta 1.1.1. NARC engines are shown in **bold**.
+
+- **Format:** round robin, 13 engines, 4 games per pairing, 312 games
+- **Time control:** blitz, 30 seconds + 1 second per move (Arena "Blitz 0:30/1")
+- **Hardware:** Intel Core i7-6600U @ 2.60 GHz, 8 GB RAM, Windows 10 64-bit
+- **GUI:** Arena
+
+### Final standings
+
+| # | Engine | Score | % | Won | Lost | Drawn | S-B |
+|--:|---|--:|--:|--:|--:|--:|--:|
+| 1 | AngrySanta 1.1.1 | 37.0/48 | 77.1 | 27 | 1 | 20 | 756.75 |
+| 2 | **NARC Sentry 7.0** | 34.0/48 | 70.8 | 20 | 0 | 28 | 716.25 |
+| 3 | **NARC Singularity 6.1** | 32.5/48 | 67.7 | 17 | 0 | 31 | 681.75 |
+| 4 | **NARC Sentinel 6.0** | 32.5/48 | 67.7 | 20 | 3 | 25 | 643.75 |
+| 5 | **NARC Genesys 5.1** | 32.0/48 | 66.7 | 18 | 2 | 28 | 659.50 |
+| 6 | **NARC Genesys 5.0** | 29.5/48 | 61.5 | 15 | 4 | 29 | 584.75 |
+| 7 | **NARC Genesys 5.5** | 27.0/48 | 56.2 | 12 | 6 | 30 | 552.00 |
+| 8 | DarkReality 0.4.8 | 25.0/48 | 52.1 | 13 | 11 | 24 | 485.75 |
+| 9 | **NARC Atlas 1.2** | 19.0/48 | 39.6 | 8 | 18 | 22 | 337.25 |
+| 10 | CeylonDemon 3.3 (BMI2) | 16.0/48 | 33.3 | 7 | 23 | 18 | 240.25 |
+| 11 | CeylonDemon (AVX2) | 14.5/48 | 30.2 | 7 | 26 | 15 | 238.25 |
+| 12 | **NARC NEXT 4.1** | 12.0/48 | 25.0 | 5 | 29 | 14 | 201.00 |
+| 13 | **NARC Engine** | 1.0/48 | 2.1 | 0 | 46 | 2 | 20.75 |
+
+S-B is the Sonneborn-Berger tie-break score.
+
+### Crosstable
+
+Points scored by the row engine against the column engine, out of 4 games.
+
+| # | Engine | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 |
+|--:|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| 1 | AngrySanta 1.1.1 | — | 2 | 2 | 2½ | 1½ | 3 | 3 | 3 | 4 | 4 | 4 | 4 | 4 |
+| 2 | **NARC Sentry 7.0** | 2 | — | 2 | 3 | 2 | 2 | 3 | 2½ | 3½ | 3½ | 3½ | 3 | 4 |
+| 3 | **NARC Singularity 6.1** | 2 | 2 | — | 2 | 2½ | 2½ | 2 | 3 | 2 | 3½ | 4 | 3 | 4 |
+| 4 | **NARC Sentinel 6.0** | 1½ | 1 | 2 | — | 2 | 2 | 2½ | 3 | 3 | 4 | 3½ | 4 | 4 |
+| 5 | **NARC Genesys 5.1** | 2½ | 2 | 1½ | 2 | — | 2 | 2 | 2½ | 3 | 3½ | 3½ | 3½ | 4 |
+| 6 | **NARC Genesys 5.0** | 1 | 2 | 1½ | 2 | 2 | — | 2 | 1½ | 3 | 4 | 3 | 3½ | 4 |
+| 7 | **NARC Genesys 5.5** | 1 | 1 | 2 | 1½ | 2 | 2 | — | 3 | 2½ | 2½ | 2½ | 3½ | 3½ |
+| 8 | DarkReality 0.4.8 | 1 | 1½ | 1 | 1 | 1½ | 2½ | 1 | — | 3½ | 2½ | 3 | 2½ | 4 |
+| 9 | **NARC Atlas 1.2** | 0 | ½ | 2 | 1 | 1 | 1 | 1½ | ½ | — | 2 | 2½ | 3 | 4 |
+| 10 | CeylonDemon 3.3 (BMI2) | 0 | ½ | ½ | 0 | ½ | 0 | 1½ | 1½ | 2 | — | 2 | 3½ | 4 |
+| 11 | CeylonDemon (AVX2) | 0 | ½ | 0 | ½ | ½ | 1 | 1½ | 1 | 1½ | 2 | — | 2½ | 3½ |
+| 12 | **NARC NEXT 4.1** | 0 | 1 | 1 | 0 | ½ | ½ | ½ | 1½ | 1 | ½ | 1½ | — | 4 |
+| 13 | **NARC Engine** | 0 | 0 | 0 | 0 | 0 | 0 | ½ | 0 | 0 | 0 | ½ | 0 | — |
+
+With only 4 games per pairing, the gaps between neighbouring engines are well within the statistical noise; this
+table shows the overall progression of the NARC versions rather than precise Elo differences.
+
 
 ## Originality (Version 6.1)
 
