@@ -111,7 +111,7 @@ Extra commands: `d` (print the board), `eval`, `perft <depth>`, `bench [depth]`.
 
 **Evaluation: Sentinel Plus**
 
-<p align="center"><img src="assets/sentinel-plus-architecture.svg" alt="Sentinel Plus: the shared, king, pawn and king-pawn neurons of both sides feed two hidden layers of 32 neurons and, directly, the 32-bucket output" width="560"></p>
+<p align="center"><img src="assets/sentinel-plus-architecture.png" alt="Sentinel Plus: the main, pawn and king-pawn lanes of both sides give 2,240 activations. They feed the direct output and a branch of two hidden layers of 32 neurons that corrects it. Piece count and pawn formation choose one of 32 output buckets." width="760"></p>
 
 - 12,288 inputs (16 king buckets, mirrored) and 1,024 neurons per side: 768 shared by every king position and 256 for
   the king buckets
