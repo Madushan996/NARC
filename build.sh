@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds NARC Genesys with g++ (MSYS2 UCRT64 on Windows, any g++ >= 12 elsewhere).
+# Builds NARC Singularity with g++ (MSYS2 UCRT64 on Windows, any g++ >= 12 elsewhere).
 #   ./build.sh [target] [output]
 # Targets: native, avx512 (x86-64-v4 + PEXT), bmi2 (x86-64-v3 + PEXT sliders; Intel Haswell+, AMD Zen 3+),
 #          avx2 (x86-64-v3, magic sliders; best for AMD Zen 1/2), sse42 (x86-64-v2), generic (any x86-64), debug.
@@ -8,8 +8,8 @@ cd "$(dirname "$0")"
 [ -d /c/msys64/ucrt64/bin ] && export PATH="/c/msys64/ucrt64/bin:$PATH"
 CXX=${CXX:-g++}
 TARGET=${1:-native}
-OUT=${2:-narc-genesys}
-NET=${NET:-networks/narc-genesys.nnue}   # embedded network
+OUT=${2:-narc-singularity}
+NET=${NET:-networks/narc-sentinel.nnue}   # embedded network
 case "$TARGET" in
   native) ARCH="-march=native" ;;
   avx512) ARCH="-march=x86-64-v4 -DUSE_PEXT" ;;
@@ -30,9 +30,15 @@ mkdir -p "$(dirname "$OUT")"
 RES=""
 if [ "$TARGET" != debug ] && command -v windres >/dev/null 2>&1 && [ -n "$(echo "$STATIC" | grep stack)" ]; then
   mkdir -p build
-  windres -O coff -I assets assets/narc-genesys.rc -o build/narc_res.o   # icon and version information
+  windres -O coff -I assets assets/narc-singularity.rc -o build/narc_res.o   # icon and version information
   RES=build/narc_res.o
 fi
+# Syzygy probing (Fathom, C): compiled on its own, one object per target
+CC=${CC:-gcc}
+mkdir -p build
+TBOBJ="build/tbprobe-$TARGET.o"
 # shellcheck disable=SC2086
-"$CXX" -std=c++20 -Wall -Wextra -pthread $OPT $ARCH -DNARC_NET=\"$NET\" -DNARC_TAG=\"${TAG:-}\" src/*.cpp $RES -o "$OUT" $STATIC
+"$CC" -std=gnu11 -w ${OPT/-flto=auto/} $ARCH -Isrc/fathom -c src/fathom/tbprobe.c -o "$TBOBJ"
+# shellcheck disable=SC2086
+"$CXX" -std=c++20 -Wall -Wextra -pthread $OPT $ARCH -Isrc/fathom -DNARC_NET=\"$NET\" -DNARC_TAG=\"${TAG:-}\" src/*.cpp "$TBOBJ" $RES -o "$OUT" $STATIC
 echo "built $OUT ($TARGET)"
