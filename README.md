@@ -124,7 +124,7 @@ The older handcrafted evaluation is still in `src/eval.cpp`. It is not used for 
 | My engines' own data (self-play, engine games and Lichess games) | 269.9M | NARC and my other engines |
 | Lichess games, from the Lichess fishnet evaluations (CC0) | 1,000.0M | **Stockfish**, rescaled |
 | Leela Chess Zero self-play, test80 and test91 (ODbL) | 15.1M | **Leela Chess Zero** |
-| Self-play games of my Antares engine | 5.2M | the engine itself |
+| Self-play games of my engine CeylonDemon | 5.2M | CeylonDemon itself |
 
 So most of the positions carry Stockfish evaluations.
 
