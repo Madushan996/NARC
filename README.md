@@ -44,21 +44,25 @@ All matches used one thread per engine.
 
 ## Download
 
-Get it from the [releases page](https://github.com/Madushan996/NARC/releases). The network is inside the executable, so
-no other files are needed.
+Get the zip for your system from the [releases page](https://github.com/Madushan996/NARC/releases) and unpack it. The
+network is inside the engine file, so nothing else is needed.
 
-| CPU | Windows | Linux |
-|---|---|---|
-| Intel Haswell (2013) or newer, AMD Zen or newer | `NARC-Sentry-7.5.exe` | `narc-sentry-7.5-linux-avx2` |
-| Older, with SSE4.2 and POPCNT | `NARC-Sentry-7.5.exe` | `narc-sentry-7.5-linux-popcnt` |
-| Any other 64-bit x86 CPU | `NARC-Sentry-7.5.exe` | `narc-sentry-7.5-linux-x86-64` |
+**Windows zip:** `NARC-Sentry-7.5.exe`, for every 64-bit x86 CPU. It holds three versions of the engine and picks the
+fastest one when it starts. `NARC-Sentry-7.5.exe cpu` shows which one runs.
 
-- All versions play the same; only the speed differs. The ones for older CPUs were tested on newer CPUs, not on old
-  hardware.
-- **Windows:** the one file holds all three versions and picks the fastest when it starts.
-  `NARC-Sentry-7.5.exe cpu` shows which one runs.
-- **Linux:** make the file executable first, for example `chmod +x narc-sentry-7.5-linux-avx2`. If it stops with
-  "Illegal instruction", take the next one down in the table.
+**Linux zip:** three files. Use the one for your CPU:
+
+| Linux file | CPU |
+|---|---|
+| `narc-sentry-7.5-linux-avx2` | Intel Haswell (2013) or newer, AMD Zen or newer |
+| `narc-sentry-7.5-linux-popcnt` | older, with SSE4.2 and POPCNT |
+| `narc-sentry-7.5-linux-x86-64` | any other 64-bit x86 CPU |
+
+If the file will not start, make it executable, for example `chmod +x narc-sentry-7.5-linux-avx2`. If it stops with
+"Illegal instruction", take the next one down in the table.
+
+All versions play the same; only the speed differs. The ones for older CPUs were tested on newer CPUs, not on old
+hardware.
 
 ## Build
 
@@ -106,6 +110,9 @@ Extra commands: `d` (print the board), `eval`, `perft <depth>`, `bench [depth]`.
 - Time management that follows how stable the best move is, how many nodes it took and whether the score is falling
 
 **Evaluation: Sentinel Plus**
+
+<p align="center"><img src="assets/sentinel-plus-architecture.svg" alt="Sentinel Plus: the shared, king, pawn and king-pawn neurons of both sides feed two hidden layers of 32 neurons and, directly, the 32-bucket output" width="560"></p>
+
 - 12,288 inputs (16 king buckets, mirrored) and 1,024 neurons per side: 768 shared by every king position and 256 for
   the king buckets
 - A pawn network and a king-pawn network, cached by pawn structure
