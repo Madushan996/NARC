@@ -47,15 +47,18 @@ All matches used one thread per engine.
 Get it from the [releases page](https://github.com/Madushan996/NARC/releases). The network is inside the executable, so
 no other files are needed.
 
-`NARC-Sentry-7.5.exe` is for 64-bit Windows and holds three versions that play the same:
+| CPU | Windows | Linux |
+|---|---|---|
+| Intel Haswell (2013) or newer, AMD Zen or newer | `NARC-Sentry-7.5.exe` | `narc-sentry-7.5-linux-avx2` |
+| Older, with SSE4.2 and POPCNT | `NARC-Sentry-7.5.exe` | `narc-sentry-7.5-linux-popcnt` |
+| Any other 64-bit x86 CPU | `NARC-Sentry-7.5.exe` | `narc-sentry-7.5-linux-x86-64` |
 
-| Version | CPUs |
-|---|---|
-| avx2 | Intel Haswell (2013) or newer, AMD Zen or newer |
-| popcnt | older CPUs with SSE4.2 and POPCNT |
-| x86-64 | any other 64-bit x86 CPU |
-
-`NARC-Sentry-7.5.exe cpu` shows which one runs. The two slower ones were tested on a newer CPU, not on old hardware.
+- All versions play the same; only the speed differs. The ones for older CPUs were tested on newer CPUs, not on old
+  hardware.
+- **Windows:** the one file holds all three versions and picks the fastest when it starts.
+  `NARC-Sentry-7.5.exe cpu` shows which one runs.
+- **Linux:** make the file executable first, for example `chmod +x narc-sentry-7.5-linux-avx2`. If it stops with
+  "Illegal instruction", take the next one down in the table.
 
 ## Build
 
