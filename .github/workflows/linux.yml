@@ -1,9 +1,13 @@
-# Linux release binaries. Started by hand: Actions > Linux build > Run workflow.
-# Each one has to give the bench signature of the Windows release.
+# Linux release binaries. Runs when code is pushed to dev, or by hand once it is on main
+# (Actions > Linux build > Run workflow). Each binary has to give the bench signature of
+# the Windows release and the right perft counts.
 name: Linux build
 
 on:
   workflow_dispatch:
+  push:
+    branches: [dev]
+    paths-ignore: ["**.md", "assets/**"]
 
 permissions:
   contents: read
@@ -14,14 +18,26 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build
-        run: make -j4 release
-      - name: Bench
+        run: |
+          g++ --version | head -1
+          grep -m1 'model name' /proc/cpuinfo
+          make -j4 release
+          make
+          file narc-sentry narc-sentry-*-linux-*
+      - name: Test
         run: |
           set -euo pipefail
-          for exe in narc-sentry-*-linux-*; do
+          for exe in narc-sentry narc-sentry-*-linux-*; do
             out=$("./$exe" bench | tail -1)
             echo "$exe: $out"
             [ "${out%% *}" = 500195 ]
+            printf 'position startpos\nperft 5\nposition fen r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1\nperft 4\nquit\n' | "./$exe" > perft.txt
+            grep -q 4865609 perft.txt
+            grep -q 4085603 perft.txt
+            # a game move with several threads
+            (printf 'uci\nsetoption name Threads value 4\nisready\nposition startpos\ngo movetime 1000\n'; sleep 3; echo quit) | "./$exe" > uci.txt
+            grep -q uciok uci.txt
+            grep bestmove uci.txt
           done
       - uses: actions/upload-artifact@v4
         with:
