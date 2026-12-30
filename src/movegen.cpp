@@ -1,167 +1,227 @@
-// NARC Genesys - strictly legal move generation.
-//
-// The king never steps onto an attacked square (attacks computed with the king removed). With two checkers
-// only king moves are generated. With one checker every other move must land on the check mask (the checker
-// or a square between it and the king). Pinned pieces move only along the line through their king. En passant
-// is verified by recomputing the king's attackers on the board after the capture.
-#include "movegen.h"
+#include "board.h"
 
-namespace narc {
-
-namespace {
-
-template <GenType T>
-inline void add_promotions(MoveList& list, int from, int to, bool capture) {
-    const int base = capture ? PROMO_CAPTURE : PROMO;
-    if constexpr (T == GEN_ALL) {
-        for (int k = 3; k >= 0; k--) list.push(make_move(from, to, base + k));
-    } else if constexpr (T == GEN_NOISY) {
-        if (capture)
-            for (int k = 3; k >= 0; k--) list.push(make_move(from, to, base + k));
-        else
-            list.push(make_move(from, to, base + 3));
-    } else {
-        if (!capture)
-            for (int k = 2; k >= 0; k--) list.push(make_move(from, to, base + k));
-    }
+static inline void addPromos(MoveList &list, int from, int to, bool cap)
+{
+    int base = cap ? PROMO_NC : PROMO_N;
+    list.add(makeMove(from, to, base + 3));
+    list.add(makeMove(from, to, base));
+    list.add(makeMove(from, to, base + 2));
+    list.add(makeMove(from, to, base + 1));
 }
 
-}  // namespace
+static void pawnMoves(const Board &b, MoveList &list, bool quiets)
+{
+    int us = b.side, them = us ^ 1;
+    U64 pawns = b.bb(us, PAWN);
+    U64 empty = ~b.occ[BOTH];
+    U64 enemy = b.occ[them];
+    U64 promoRank = us == WHITE ? rankBB[7] : rankBB[0];
+    U64 thirdRank = us == WHITE ? rankBB[2] : rankBB[5];
+    int up = us == WHITE ? 8 : -8;
 
-template <GenType T>
-void generate(const Position& pos, MoveList& list) {
-    const Color us = pos.side_to_move(), them = ~us;
-    const int ksq = pos.king_square(us);
-    const Bitboard occ = pos.pieces(), ours = pos.pieces(us), theirs = pos.pieces(them);
-    const Bitboard empty = ~occ;
-    const Bitboard checkers = pos.checkers(), pinned = pos.state().pinned;
+    U64 single = us == WHITE ? (pawns << 8) & empty : (pawns >> 8) & empty;
+    U64 dbl = us == WHITE ? ((single & thirdRank) << 8) & empty : ((single & thirdRank) >> 8) & empty;
 
-    // Destination filter for non-pawn moves.
-    Bitboard kind = T == GEN_ALL ? ~ours : T == GEN_NOISY ? theirs : empty;
-
-    // King
-    {
-        Bitboard targets = KING_ATTACKS[ksq] & kind;
-        const Bitboard occ_no_king = occ ^ bb(ksq);
-        while (targets) {
-            int to = pop_lsb(targets);
-            if (!pos.attacked_by(them, to, occ_no_king))
-                list.push(make_move(ksq, to, (theirs & bb(to)) ? CAPTURE : QUIET));
-        }
+    U64 promo = single & promoRank;
+    while (promo) {
+        int to = popLsb(promo);
+        if (quiets) addPromos(list, to - up, to, false);
+        else list.add(makeMove(to - up, to, PROMO_Q));
     }
-    if (more_than_one(checkers)) return;
-
-    const Bitboard check_mask = checkers ? BETWEEN[ksq][lsb(checkers)] | checkers : ~0ULL;
-
-    // Castling
-    if constexpr (T != GEN_NOISY) {
-        const int rights = pos.state().castling;
-        if (!checkers && rights) {
-            if (us == WHITE) {
-                if ((rights & WHITE_OO) && !(occ & (bb(F1) | bb(G1))) && !pos.attacked_by(them, F1, occ) &&
-                    !pos.attacked_by(them, G1, occ))
-                    list.push(make_move(E1, G1, CASTLE_KING));
-                if ((rights & WHITE_OOO) && !(occ & (bb(B1) | bb(C1) | bb(D1))) && !pos.attacked_by(them, D1, occ) &&
-                    !pos.attacked_by(them, C1, occ))
-                    list.push(make_move(E1, C1, CASTLE_QUEEN));
-            } else {
-                if ((rights & BLACK_OO) && !(occ & (bb(F8) | bb(G8))) && !pos.attacked_by(them, F8, occ) &&
-                    !pos.attacked_by(them, G8, occ))
-                    list.push(make_move(E8, G8, CASTLE_KING));
-                if ((rights & BLACK_OOO) && !(occ & (bb(B8) | bb(C8) | bb(D8))) && !pos.attacked_by(them, D8, occ) &&
-                    !pos.attacked_by(them, C8, occ))
-                    list.push(make_move(E8, C8, CASTLE_QUEEN));
-            }
-        }
-    }
-
-    // Knights, bishops, rooks, queens
-    for (PieceType t : {KNIGHT, BISHOP, ROOK, QUEEN}) {
-        Bitboard from_set = pos.pieces(us, t);
-        if (t == KNIGHT) from_set &= ~pinned;   // a pinned knight can never move
-        while (from_set) {
-            int from = pop_lsb(from_set);
-            Bitboard targets = attacks_of(t, from, occ) & kind & check_mask;
-            if (pinned & bb(from)) targets &= LINE[ksq][from];
-            while (targets) {
-                int to = pop_lsb(targets);
-                list.push(make_move(from, to, (theirs & bb(to)) ? CAPTURE : QUIET));
-            }
-        }
-    }
-
-    // Pawns
-    const Bitboard pawns = pos.pieces(us, PAWN);
-    const Bitboard rank7 = us == WHITE ? RANK_7 : RANK_2;
-    const Bitboard rank3 = us == WHITE ? RANK_3 : RANK_6;
-    const int up = pawn_push(us);
-    const int up_left = us == WHITE ? 7 : -9;    // towards the a-file
-    const int up_right = us == WHITE ? 9 : -7;   // towards the h-file
-    auto fwd = [us](Bitboard b) { return us == WHITE ? shift<8>(b) : shift<-8>(b); };
-    auto cap_left = [us](Bitboard b) { return us == WHITE ? shift<7>(b) : shift<-9>(b); };
-    auto cap_right = [us](Bitboard b) { return us == WHITE ? shift<9>(b) : shift<-7>(b); };
-    auto legal_for_pin = [&](int from, int to) { return !(pinned & bb(from)) || (LINE[ksq][from] & bb(to)); };
-
-    const Bitboard normal = pawns & ~rank7, promoting = pawns & rank7;
-
-    if constexpr (T != GEN_NOISY) {
-        Bitboard single = fwd(normal) & empty;
-        Bitboard dbl = fwd(single & rank3) & empty & check_mask;
-        single &= check_mask;
-        while (single) {
-            int to = pop_lsb(single), from = to - up;
-            if (legal_for_pin(from, to)) list.push(make_move(from, to, QUIET));
+    if (quiets) {
+        U64 s = single & ~promoRank;
+        while (s) {
+            int to = popLsb(s);
+            list.add(makeMove(to - up, to, QUIET));
         }
         while (dbl) {
-            int to = pop_lsb(dbl), from = to - 2 * up;
-            if (legal_for_pin(from, to)) list.push(make_move(from, to, DOUBLE_PUSH));
+            int to = popLsb(dbl);
+            list.add(makeMove(to - 2 * up, to, DOUBLE_PUSH));
         }
     }
-    if constexpr (T != GEN_QUIET) {
-        Bitboard left = cap_left(normal) & theirs & check_mask;
-        Bitboard right = cap_right(normal) & theirs & check_mask;
-        while (left) {
-            int to = pop_lsb(left), from = to - up_left;
-            if (legal_for_pin(from, to)) list.push(make_move(from, to, CAPTURE));
-        }
-        while (right) {
-            int to = pop_lsb(right), from = to - up_right;
-            if (legal_for_pin(from, to)) list.push(make_move(from, to, CAPTURE));
-        }
-        const int ep = pos.state().ep_square;
-        if (ep != NO_SQUARE) {
-            const int cap = ep - up;
-            Bitboard candidates = PAWN_ATTACKS[them][ep] & normal;
-            while (candidates) {
-                int from = pop_lsb(candidates);
-                Bitboard after = (occ ^ bb(from) ^ bb(cap)) | bb(ep);
-                Bitboard attackers = pos.attackers_to(ksq, after) & theirs & ~bb(cap);
-                // the capturing pawn leaves `from`; enemy pieces on `from` cannot exist, so only sliders matter
-                if (!attackers) list.push(make_move(from, ep, EN_PASSANT));
+
+    U64 p = pawns;
+    while (p) {
+        int from = popLsb(p);
+        U64 att = pawnAttacks[us][from] & enemy;
+        while (att) {
+            int to = popLsb(att);
+            if (BIT(to) & promoRank) {
+                if (quiets) addPromos(list, from, to, true);
+                else list.add(makeMove(from, to, PROMO_QC));
             }
+            else list.add(makeMove(from, to, CAPTURE));
         }
+        if (b.ep != NO_SQ && (pawnAttacks[us][from] & BIT(b.ep)))
+            list.add(makeMove(from, b.ep, EP_CAPTURE));
     }
-    if (promoting) {
-        Bitboard push = fwd(promoting) & empty & check_mask;
-        Bitboard left = cap_left(promoting) & theirs & check_mask;
-        Bitboard right = cap_right(promoting) & theirs & check_mask;
-        while (push) {
-            int to = pop_lsb(push), from = to - up;
-            if (legal_for_pin(from, to)) add_promotions<T>(list, from, to, false);
-        }
-        while (left) {
-            int to = pop_lsb(left), from = to - up_left;
-            if (legal_for_pin(from, to)) add_promotions<T>(list, from, to, true);
-        }
-        while (right) {
-            int to = pop_lsb(right), from = to - up_right;
-            if (legal_for_pin(from, to)) add_promotions<T>(list, from, to, true);
+}
+
+static void pieceMoves(const Board &b, MoveList &list, bool quiets)
+{
+    int us = b.side;
+    U64 enemy = b.occ[us ^ 1];
+    U64 targets = quiets ? ~b.occ[us] : enemy;
+
+    for (int pt = KNIGHT; pt <= KING; pt++) {
+        U64 pcs = b.bb(us, pt);
+        while (pcs) {
+            int from = popLsb(pcs);
+            U64 att;
+            switch (pt) {
+                case KNIGHT: att = knightAttacks[from]; break;
+                case BISHOP: att = bishopAttacks(from, b.occ[BOTH]); break;
+                case ROOK:   att = rookAttacks(from, b.occ[BOTH]); break;
+                case QUEEN:  att = queenAttacks(from, b.occ[BOTH]); break;
+                default:     att = kingAttacks[from]; break;
+            }
+            att &= targets;
+            while (att) {
+                int to = popLsb(att);
+                list.add(makeMove(from, to, (BIT(to) & enemy) ? CAPTURE : QUIET));
+            }
         }
     }
 }
 
-template void generate<GEN_ALL>(const Position&, MoveList&);
-template void generate<GEN_NOISY>(const Position&, MoveList&);
-template void generate<GEN_QUIET>(const Position&, MoveList&);
+static void castleMoves(const Board &b, MoveList &list)
+{
+    U64 o = b.occ[BOTH];
+    if (b.side == WHITE) {
+        if ((b.castle & WKCA) && !(o & (BIT(F1) | BIT(G1)))
+            && !b.attacked(E1, BLACK) && !b.attacked(F1, BLACK))
+            list.add(makeMove(E1, G1, KING_CASTLE));
+        if ((b.castle & WQCA) && !(o & (BIT(B1) | BIT(C1) | BIT(D1)))
+            && !b.attacked(E1, BLACK) && !b.attacked(D1, BLACK))
+            list.add(makeMove(E1, C1, QUEEN_CASTLE));
+    } else {
+        if ((b.castle & BKCA) && !(o & (BIT(F8) | BIT(G8)))
+            && !b.attacked(E8, WHITE) && !b.attacked(F8, WHITE))
+            list.add(makeMove(E8, G8, KING_CASTLE));
+        if ((b.castle & BQCA) && !(o & (BIT(B8) | BIT(C8) | BIT(D8)))
+            && !b.attacked(E8, WHITE) && !b.attacked(D8, WHITE))
+            list.add(makeMove(E8, C8, QUEEN_CASTLE));
+    }
+}
 
-}  // namespace narc
+void genMoves(const Board &b, MoveList &list)
+{
+    list.count = 0;
+    pawnMoves(b, list, true);
+    pieceMoves(b, list, true);
+    castleMoves(b, list);
+}
+
+// captures + queen promos only (qsearch)
+// underpromotions are ignored here, should be fine
+void genCaptures(const Board &b, MoveList &list)
+{
+    list.count = 0;
+    pawnMoves(b, list, false);
+    pieceMoves(b, list, false);
+}
+
+// everything genCaptures doesnt give: quiet moves, castling, underpromotions
+void genQuiets(const Board &b, MoveList &list)
+{
+    list.count = 0;
+    int us = b.side;
+    U64 pawns = b.bb(us, PAWN);
+    U64 empty = ~b.occ[BOTH];
+    U64 promoRank = us == WHITE ? rankBB[7] : rankBB[0];
+    U64 thirdRank = us == WHITE ? rankBB[2] : rankBB[5];
+    int up = us == WHITE ? 8 : -8;
+
+    U64 single = us == WHITE ? (pawns << 8) & empty : (pawns >> 8) & empty;
+    U64 dbl = us == WHITE ? ((single & thirdRank) << 8) & empty : ((single & thirdRank) >> 8) & empty;
+    U64 s = single & ~promoRank;
+    while (s) {
+        int to = popLsb(s);
+        list.add(makeMove(to - up, to, QUIET));
+    }
+    while (dbl) {
+        int to = popLsb(dbl);
+        list.add(makeMove(to - 2 * up, to, DOUBLE_PUSH));
+    }
+    U64 pr = single & promoRank;
+    while (pr) {
+        int to = popLsb(pr);
+        for (int f = PROMO_N; f <= PROMO_R; f++) list.add(makeMove(to - up, to, f));
+    }
+    U64 p = pawns & (us == WHITE ? rankBB[6] : rankBB[1]);
+    while (p) {
+        int from = popLsb(p);
+        U64 att = pawnAttacks[us][from] & b.occ[us ^ 1];
+        while (att) {
+            int to = popLsb(att);
+            for (int f = PROMO_NC; f <= PROMO_RC; f++) list.add(makeMove(from, to, f));
+        }
+    }
+
+    for (int pt = KNIGHT; pt <= KING; pt++) {
+        U64 pcs = b.bb(us, pt);
+        while (pcs) {
+            int from = popLsb(pcs);
+            U64 att;
+            switch (pt) {
+                case KNIGHT: att = knightAttacks[from]; break;
+                case BISHOP: att = bishopAttacks(from, b.occ[BOTH]); break;
+                case ROOK:   att = rookAttacks(from, b.occ[BOTH]); break;
+                case QUEEN:  att = queenAttacks(from, b.occ[BOTH]); break;
+                default:     att = kingAttacks[from]; break;
+            }
+            att &= empty;
+            while (att) list.add(makeMove(from, popLsb(att), QUIET));
+        }
+    }
+    castleMoves(b, list);
+}
+
+// is m a move genMoves could have made here? (for tt moves, which can be
+// from a different position with the same 32 bits of key). king safety is
+// still checked by make
+bool pseudoLegal(const Board &b, Move m)
+{
+    if (m == NO_MOVE) return false;
+    int from = fromSq(m), to = toSq(m), flag = moveFlag(m);
+    int pc = b.sq[from], us = b.side;
+    if (pc == EMPTY || PCOLOR(pc) != us) return false;
+
+    if (flag == KING_CASTLE || flag == QUEEN_CASTLE) {
+        MoveList l;
+        l.count = 0;
+        castleMoves(b, l);
+        for (int i = 0; i < l.count; i++)
+            if (l.moves[i] == m) return true;
+        return false;
+    }
+    if (b.occ[us] & BIT(to)) return false;
+
+    int pt = PTYPE(pc);
+    if (flag == EP_CAPTURE)
+        return pt == PAWN && to == b.ep && (pawnAttacks[us][from] & BIT(to));
+    bool cap = isCapture(m);
+    if (cap != ((b.occ[us ^ 1] & BIT(to)) != 0)) return false;
+
+    if (pt == PAWN) {
+        bool lastRank = BIT(to) & (us == WHITE ? rankBB[7] : rankBB[0]);
+        if (isPromo(m) != lastRank) return false;
+        int up = us == WHITE ? 8 : -8;
+        if (cap) return (pawnAttacks[us][from] & BIT(to)) != 0;
+        if (flag == DOUBLE_PUSH)
+            return to == from + 2 * up && (BIT(from) & (us == WHITE ? rankBB[1] : rankBB[6]))
+                   && !(b.occ[BOTH] & BIT(from + up));
+        return to == from + up;
+    }
+    if (isPromo(m) || flag == DOUBLE_PUSH) return false;
+
+    U64 att;
+    switch (pt) {
+        case KNIGHT: att = knightAttacks[from]; break;
+        case BISHOP: att = bishopAttacks(from, b.occ[BOTH]); break;
+        case ROOK:   att = rookAttacks(from, b.occ[BOTH]); break;
+        case QUEEN:  att = queenAttacks(from, b.occ[BOTH]); break;
+        default:     att = kingAttacks[from]; break;
+    }
+    return (att & BIT(to)) != 0;
+}

@@ -1,98 +1,131 @@
-// NARC Genesys - transposition table.
 #include "tt.h"
-
-#include <algorithm>
+#include <cstdlib>
 #include <cstring>
-#include <new>
-#include <thread>
-#include <vector>
+#ifdef _WIN32
+#include <malloc.h>
+#endif
+#include <cstdio>
 
-namespace narc {
+TransTable TT;
 
-TranspositionTable TT;
-
-TranspositionTable::~TranspositionTable() {
-    if (buckets_) ::operator delete[](buckets_, std::align_val_t(64));
+static void *allocAligned(size_t n)
+{
+#ifdef _WIN32
+	return _aligned_malloc(n, 64);
+#else
+	return aligned_alloc(64, n);
+#endif
 }
 
-void TranspositionTable::resize(size_t mb) {
-    if (buckets_) ::operator delete[](buckets_, std::align_val_t(64));
-    mb_ = mb;
-    count_ = std::max<size_t>(1, mb * 1024 * 1024 / sizeof(TTBucket));
-    buckets_ = static_cast<TTBucket*>(::operator new[](count_ * sizeof(TTBucket), std::align_val_t(64)));
-    clear();
+static void freeAligned(void *p)
+{
+#ifdef _WIN32
+	_aligned_free(p);
+#else
+	free(p);
+#endif
 }
 
-void TranspositionTable::clear() {
-    // zero in parallel for large tables
-    const size_t threads = std::max<size_t>(1, std::min<size_t>(8, std::thread::hardware_concurrency()));
-    std::vector<std::thread> pool;
-    for (size_t t = 0; t < threads; t++)
-        pool.emplace_back([this, t, threads] {
-            size_t begin = count_ * t / threads, end = count_ * (t + 1) / threads;
-            std::memset(static_cast<void*>(buckets_ + begin), 0, (end - begin) * sizeof(TTBucket));
-        });
-    for (auto& th : pool) th.join();
-    generation_ = 0;
+TransTable::~TransTable()
+{
+	freeAligned(table);
 }
 
-TTProbe TranspositionTable::probe(u64 key, int ply) const {
-    TTProbe r;
-    const u16 k16 = u16(key);
-    const TTBucket* b = bucket(key);
-    for (const TTEntry& e : b->entries)
-        if (e.key16 == k16 && e.depth8) {
-            r.hit = true;
-            r.move = e.move;
-            r.score = score_from_tt(e.score, ply);
-            r.eval = e.eval;
-            r.depth = e.depth();
-            r.bound = e.bound();
-            r.pv = e.gen_bound & 4;
-            break;
-        }
-    return r;
+void TransTable::resize(int mb)
+{
+	freeAligned(table);
+	count = (((U64)mb << 20) / sizeof(TTBucket)) & ~1ULL;
+	table = (TTBucket *)allocAligned(count * sizeof(TTBucket));
+	if (!table) {
+		printf("info string failed to allocate %d MB hash, using 1MB\n", mb);
+		count = (1 << 20) / sizeof(TTBucket);
+		table = (TTBucket *)allocAligned(count * sizeof(TTBucket));
+	}
+	clear();
 }
 
-void TranspositionTable::store(u64 key, int ply, Move move, int score, int eval, int depth, Bound bound, bool pv,
-                               bool pv_flag) {
-    const u16 k16 = u16(key);
-    TTBucket* b = bucket(key);
-    TTEntry* replace = &b->entries[0];
-    for (TTEntry& e : b->entries) {
-        if (e.key16 == k16 || !e.depth8) {
-            replace = &e;
-            break;
-        }
-        // prefer to overwrite old, shallow entries. The original age term subtracts the whole gen_bound byte, so
-        // its low (bound) bits borrow: an entry from this search reads as the oldest possible and one from the
-        // previous search as new. age_fix adds the low bits back first (8 + 7 = 263 - 256), giving the true age.
-        auto worth = [this](const TTEntry& x) {
-            const int age = age_fix ? ((263 + generation_ - x.gen_bound) & 0xF8) / 8
-                                    : ((generation_ - x.gen_bound) & 0xF8) / 8;
-            return x.depth8 - 2 * age;
-        };
-        if (worth(e) < worth(*replace)) replace = &e;
-    }
-    // keep the old move if the new result has none for the same position
-    if (move != NO_MOVE || replace->key16 != k16) replace->move = move;
-    // don't let a shallow non-exact result overwrite a deeper one for the same position
-    if (replace->key16 == k16 && bound != BOUND_EXACT && depth + 3 + 2 * pv < replace->depth() &&
-        ((replace->gen_bound & 0xF8) == generation_))
-        return;
-    replace->key16 = k16;
-    replace->score = i16(score_to_tt(score, ply));
-    replace->eval = i16(eval);
-    replace->depth8 = u8(std::clamp(depth + TTEntry::DEPTH_OFFSET, 1, 255));
-    replace->gen_bound = u8(generation_ | (pv_flag ? 4 : 0) | bound);
+void TransTable::clear()
+{
+	memset(table, 0, count * sizeof(TTBucket));
+	age = 1;
 }
 
-int TranspositionTable::hashfull() const {
-    int used = 0;
-    for (size_t i = 0; i < std::min<size_t>(1000, count_); i++)
-        for (const TTEntry& e : buckets_[i].entries)
-            used += e.depth8 && (e.gen_bound & 0xF8) == generation_;
-    return used / 3;
+// all search threads share the table without locks. a torn read can give a
+// wrong entry now and then, the search checks the move is legal before using
+// it and a bad score once in a million nodes doesnt matter
+
+// the index uses the high bits of the key, so the low 16 are free for checking
+bool TransTable::probe(U64 key, TTEntry &out)
+{
+	TTBucket &b = table[index(key)];
+	uint16_t k = (uint16_t)key;
+	for (int i = 0; i < 3; i++) {
+		TTEntry &e = b.e[i];
+		if (e.key16 == k && e.flags) {   // can be just an eval (TT_NONE), callers check the bound
+			e.flags = (uint8_t)((e.flags & 7) | (age << 3));   // still useful, refresh the age
+			out = e;
+			return true;
+		}
+	}
+	return false;
 }
 
-}  // namespace narc
+void TransTable::store(U64 key, Move m, int score, int eval, int depth, int flag, int ply, bool pv)
+{
+	TTBucket &b = table[index(key)];
+	uint16_t k = (uint16_t)key;
+
+	// same position if its there, otherwise kick out the least valuable one
+	TTEntry *e = nullptr;
+	for (int i = 0; i < 3 && !e; i++)
+		if (b.e[i].key16 == k && b.e[i].flags) e = &b.e[i];
+	if (!e) {
+		e = &b.e[0];
+		for (int i = 1; i < 3; i++)
+			if (worth(b.e[i]) < worth(*e)) e = &b.e[i];
+	}
+
+	bool sameKey = e->key16 == k && e->flags;
+	if (sameKey && flag == TT_NONE) return;   // just an eval, whatever is there already is better
+	if (m != NO_MOVE || !sameKey)
+		e->move = m;
+	if (!sameKey || flag == TT_EXACT || ttBound(*e) == TT_NONE || depth + 4 + 2 * pv > e->depth || (e->flags >> 3) != age) {
+		e->key16 = k;
+		e->score = (int16_t)scoreToTT(score, ply);
+		e->eval = (int16_t)eval;
+		e->depth = (uint8_t)(depth < 0 ? 0 : depth);
+		e->flags = (uint8_t)(flag | (pv ? 4 : 0) | (age << 3));
+	}
+}
+
+// empty slots go first, then ones holding only an eval, then shallow and old ones
+int TransTable::worth(const TTEntry &e) const
+{
+	if (!e.flags) return -1000;
+	int old = (31 + age - (e.flags >> 3)) % 31;
+	return e.depth - 8 * old - (ttBound(e) == TT_NONE ? 300 : 0);
+}
+
+int TransTable::hashfull() const
+{
+	int n = 0;
+	for (int i = 0; i < 333; i++)
+		for (int j = 0; j < 3; j++)
+			if (ttBound(table[i].e[j]) != TT_NONE && (table[i].e[j].flags >> 3) == age)
+				n++;
+	return n * 1000 / 999;
+}
+
+int scoreToTT(int score, int ply)
+{
+	if (score >= MATE_IN_MAX) return score + ply;
+	if (score <= -MATE_IN_MAX) return score - ply;
+	return score;
+}
+
+int scoreFromTT(int score, int ply)
+{
+	if (score >= MATE_IN_MAX) return score - ply;
+	if (score <= -MATE_IN_MAX) return score + ply;
+	return score;
+}

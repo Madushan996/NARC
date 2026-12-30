@@ -1,29 +1,22 @@
-// NARC Genesys - Syzygy tablebases (5.2), through Fathom (src/fathom, MIT).
-//
-// In search: a WDL probe right after a capture or pawn move (Fathom's WDL probe needs a zero fifty-move counter),
-// for positions with at most min(largest table, SyzygyProbeLimit) pieces and no castling rights.
-// At the root: a DTZ probe picks the move that keeps the result and makes progress; it accounts for the fifty-move
-// counter. Cursed wins and blessed losses (won or lost only without the fifty-move rule) count as draws.
-#pragma once
+#ifndef SYZYGY_H
+#define SYZYGY_H
 
+#include "board.h"
 #include <string>
 
-#include "position.h"
+// syzygy tablebases, through Fathom (src/fathom). in the search a WDL probe right
+// after a capture or pawn move (fathom wants the fifty move counter at 0 for that),
+// at the root a DTZ probe that picks a move which keeps the result and makes progress.
+// cursed wins and blessed losses (only won/lost without the 50 move rule) are draws
 
-namespace narc::tb {
+enum { WDL_FAIL = -1, WDL_LOSS = 0, WDL_BLESSED = 1, WDL_DRAW = 2, WDL_CURSED = 3, WDL_WIN = 4 };
 
-constexpr int PROBE_FAILED = -1;
-enum Wdl : int { LOSS = 0, BLESSED_LOSS = 1, DRAW = 2, CURSED_WIN = 3, WIN = 4 };
+int tbInit(const std::string &path);   // ";" between folders on windows. returns the biggest piece count found
+int tbLargest();
+extern int tbProbeLimit;               // SyzygyProbeLimit, no probing with more pieces than this
 
-// Loads the tables in `path` (";"-separated on Windows, ":" elsewhere; empty or "<empty>" unloads them).
-// Returns the largest piece count found (0 = none).
-int init(const std::string& path);
-int largest();
+bool tbInRange(const Board &b);
+int tbProbeWdl(const Board &b);
+bool tbProbeRoot(Board &b, Move &m, int &score);
 
-// WDL of the side to move, or PROBE_FAILED. Only for halfmove == 0 and no castling rights.
-int probe_wdl(const Position& pos);
-
-// Root probe. On success sets `move` (legal in pos) and `score` (search units, side to move) and returns true.
-bool probe_root(const Position& pos, Move& move, int& score);
-
-}  // namespace narc::tb
+#endif

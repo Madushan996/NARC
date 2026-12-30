@@ -1,0 +1,29 @@
+# Linux release binaries. Started by hand: Actions > Linux build > Run workflow.
+# Each one has to give the bench signature of the Windows release.
+name: Linux build
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: make -j4 release
+      - name: Bench
+        run: |
+          set -euo pipefail
+          for exe in narc-sentry-*-linux-*; do
+            out=$("./$exe" bench | tail -1)
+            echo "$exe: $out"
+            [ "${out%% *}" = 500195 ]
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-x86-64
+          path: narc-sentry-*-linux-*

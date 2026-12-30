@@ -1,222 +1,157 @@
-# NARC Singularity
+# NARC Sentry
 
-<p align="center"><img src="assets/NARC_Singularity.jpeg" alt="NARC Singularity" width="640"></p>
+<p align="center"><img src="assets/narc-sentry-banner.png" alt="NARC Sentry" width="760"></p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Strength-3600%2B-brightgreen" alt="Strength: 3600+ blitz">
   <img src="https://img.shields.io/badge/Homemade-orange" alt="Homemade">
-  <a href="https://github.com/Madushan996/NARC/releases/tag/v6.1"><img src="https://img.shields.io/badge/version-6.1-blue.svg" alt="Release"></a>
- <a href="https://github.com/Madushan996/NARC/releases"><img src="https://img.shields.io/github/downloads/Madushan996/NARC/total" alt="Downloads"></a>
+  <a href="https://github.com/Madushan996/NARC/releases"><img src="https://img.shields.io/badge/version-7.5-blue.svg" alt="Version 7.5"></a>
+  <a href="https://github.com/Madushan996/NARC/releases"><img src="https://img.shields.io/github/downloads/Madushan996/NARC/total" alt="Downloads"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPLv3-blue.svg" alt="License: GPL v3"></a>
 </p>
 
+NARC Sentry is a UCI chess engine with an NNUE evaluation. It has no board of its own: add it to Arena, Cute Chess,
+Banksia, En Croissant or another UCI chess GUI.
 
-## What's new in 6.1
+**Sentry is a new codebase.** From version 7 the NARC line continues with NARC Sentry, a separate engine with its own
+board, move generator, search and inference code. The last version of the previous codebase is
+[NARC Singularity 6.1](https://github.com/Madushan996/NARC/tree/v6.1). Its source, and that of the versions before it,
+stays available under the [tags](https://github.com/Madushan996/NARC/tags) of this repository.
 
-- **The network trained again with a simpler recipe**: the same Sentinel architecture (DRNNUE08) and the same
-  dataset as 6.0 , with the plain squared-error loss, no game-result or draw targets and no weight averaging.
-  - Experiments EXP-08 and EXP-09 showed that 6.0's recipe, not the architecture, held the network back.
-  - Validation loss 0.014212 (6.0's network: 0.014728).
-  - The draw head is still stored but untrained; it does not affect play.
-- **Against NARC Singularity 6.0: +24.6 +- 12.6 Elo** (SPRT, 764 games at 8+0.08; same search, only the network
-  differs).
+## Strength
 
+All matches used one thread per engine.
 
-## What's new in 6.0 (unreleased)
+| Match | Time control | Games | Wins / draws / losses | Elo (95% range) |
+|---|---|--:|--:|--:|
+| 7.5 against NARC Singularity 6.1 | 10+0.1 | 200 | 60 / 105 / 35 | +44 (+20 to +68) |
+| 7.5 against 7.3 | 10+0.1 | 300 | 88 / 147 / 65 | +27 (+5 to +48) |
+| 7.5 against 7.4 | 3+0.03 | 1,551 | 435 / 727 / 389 | +10 (0 to +21) |
+| 7.4 against 7.3 | 3+0.03 | 452 | 147 / 206 / 99 | +37 (+17 to +57) |
+| 7.3 against NARC Singularity 6.1 | 10+0.1 | 200 | 64 / 95 / 41 | +40 (+11 to +69) |
 
-- **The Sentinel network (format DRNNUE08)**, designed to avoid losses and to play concrete chess, with no hidden
-  layers:
-  - a Twin-Lane first layer (768 shared + 256 king-bucketed units per side);
-  - a pawn-structure lane (64 units, cached by pawn key);
-  - a king-pawn lane (32 units: pawn shelter, pawn storms and king files; passed-pawn races against the enemy
-    king and escorts by the own king), cached by pawn key and king squares;
-  - 32 output buckets by piece count and pawn formation;
-  - a draw head stored for future loss-aversion work (not used in play).
+- 7.4 against 7.3 passed an SPRT of 0 to +10 Elo. 7.5 against 7.4 was an SPRT stopped by hand before a verdict.
+  The match against Singularity 6.1 was planned as 1,500 games and cut to the first 200.
+- 7.5 has no CCRL rating yet. It has not been tested at long time controls or with more than one thread.
 
+## What's new since 6.1
 
+- **The Sentinel Plus network.** It keeps the Sentinel design of 6.1 and adds a branch with two hidden layers of 32
+  neurons, which corrects the evaluation in each output bucket.
+- **A faster way to run it.** Most accumulator values are zero, so the first hidden layer only visits the groups that
+  are not. The neurons are ordered so the active ones sit together, and 8 hidden neurons that never matter are left out.
+- **A different search**, retuned for this network (7.4 and 7.5).
+- **One Windows executable for every x86-64 CPU.** It picks the fastest version the CPU can run when it starts.
 
-## What's new in 5.5 (compared with 5.1)
+## Download
 
-### Search (long-time-control fixes)
+Get it from the [releases page](https://github.com/Madushan996/NARC/releases). The network is inside the executable, so
+no other files are needed.
 
-- **Correction history fixed:** in long games 5.1 could lock its evaluation at 0.00 in endgames it was losing.
-  5.5 no longer learns corrections from draw scores, caps each correction at 1.28 pawns (5.1: about 4 pawns),
-  and lets old corrections fade after every move.
-- **Threefold repetition** is counted with the real game history, not only the current search line.
-- **Null-move verification:** deep null-move cutoffs are verified, which guards against zugzwang mistakes.
-- **Syzygy endgame tablebases** (UCI option `SyzygyPath`; probing code: Fathom, MIT licence).
+`NARC-Sentry-7.5.exe` is for 64-bit Windows and holds three versions that play the same:
 
-### Network: Pawn-Lane (format DRNNUE07)
-- **Twin-Lane first layer:** 768 neurons shared by every king position + 256 neurons for 16 king buckets, per side
-  (3.7M weights; 5.1's network had 12.6M).
-- **Pawn lane (64 neurons):** passed, isolated, doubled, backward and connected pawns, and open files. It depends only
-  on the pawns, so it is computed once per pawn structure and cached: almost free during search.
-- **32 output buckets** by piece count and pawn formation (closed, semi-closed, open, very open), so piece values
-  depend on the pawn structure (5.1: 8 buckets by piece count).
-- **No hidden layers**, so it is about as fast as 5.1's network.
-- **Training data:** 270M positions, every label from my own engines (5.1: 249M).
-- **Training:** until the validation loss stopped improving (16 epochs).
+| Version | CPUs |
+|---|---|
+| avx2 | Intel Haswell (2013) or newer, AMD Zen or newer |
+| popcnt | older CPUs with SSE4.2 and POPCNT |
+| x86-64 | any other 64-bit x86 CPU |
 
-
-## What's new in 5.1
-
-NARC Genesys 5.1 is a small update, released two days after 5.0. During long time control testing after the 5.0
-release, I found that the engine misjudged some positions and lost games because of it, mostly in longer games.
-5.1 aims to fix this with a more accurate evaluation and better move ordering. The Elo figures below were
-measured at a short time control (8+0.08); results at longer time controls are still being collected.
-
-- **A wider network:** 1024 neurons per perspective instead of 256, trained from scratch on the same 249M positions
-  as 5.0, with the same labels from my own engines. It evaluates positions more accurately (validation loss
-  0.014254 against 5.0's 0.014808) but runs 25-40% slower; CPUs with a large cache lose the least speed.
-- **ThreatHist:** the history that orders quiet moves is kept separately depending on whether the moving piece's
-  square and its destination square are attacked, so better moves are tried first (+13.2 +- 12.7 Elo on its own,
-  892 games). `setoption name ThreatHist value false` gives the 5.0 search back.
+`NARC-Sentry-7.5.exe cpu` shows which one runs. The two slower ones were tested on a newer CPU, not on old hardware.
 
 ## Build
 
 ```bash
-./build.sh native build/narc-singularity.exe   # targets: native, avx512, bmi2 (PEXT), avx2, sse42, generic, arm64, debug
-./release.sh                                   # Windows: every x86-64 target into release/NARC-Singularity-6.1/, checked and zipped
+make                 # for this computer
+make ARCH=avx2       # or popcnt, generic
+make release         # the release files: one .exe on Windows, three static binaries on Linux
 ```
 
-Requires g++ 12 or newer (MSYS2 UCRT64 on Windows) or Apple clang on macOS. The `arm64` target has no SIMD evaluation
-code yet, so it is slower. Every build must give the same signature: `bench 12` = 1,048,492 nodes.
+Without make:
 
-The network `networks/narc-sentinel.nnue` (DRNNUE08, Sentinel, trained on 1.27B positions) is embedded in the
-executable; `NET=<file>` picks another. 5.1's network (`networks/narc-genesys.nnue`, DRNNUE03) still loads with
-`EvalFile`.
+```bash
+g++ -O3 -march=native -std=c++17 -DNN_EMBED=\"sentinel-plus.nnue\" src/*.cpp -o narc-sentry -lpthread
+```
 
+- Needs g++ 11 or newer (MSYS2 UCRT64 on Windows). `make release` on Windows also needs Python 3.
+- The inference code is written for x86-64. There is no ARM or macOS build.
+- Every build must give the same signature: `narc-sentry bench` = 500195 nodes.
+- The network `sentinel-plus.nnue` is embedded in the executable. `EvalFile` loads another one. The networks of
+  6.1 and older, and of Sentry 7.2 and older, do not load.
+
+## UCI options
+
+| Option | Default | Meaning |
+|---|---|---|
+| Hash | 64 | Transposition table size in MB |
+| Threads | 1 | Search threads: set it to your core count |
+| Move Overhead | 50 | Time in ms kept back for each move |
+| EvalFile | `<embedded>` | Another network file |
+| SyzygyPath | `<empty>` | Folders with Syzygy tablebases |
+| SyzygyProbeLimit | 7 | Most pieces on the board to probe with |
+
+Extra commands: `d` (print the board), `eval`, `perft <depth>`, `bench [depth]`.
+
+## How it works
+
+**Search**
+- Iterative deepening, aspiration windows and principal variation search, with a shared hash table for several threads
+  (Lazy SMP) and a vote on the final move
+- Null move with verification, reverse futility, razoring, ProbCut, late move reductions and pruning, futility, SEE and
+  history pruning, internal iterative reduction, singular extensions
+- Histories split by attacked squares, pawn structure and earlier moves; killers and countermoves
+- Correction history for the evaluation, which also tells the search how far to trust it
+- Early detection of repetitions, Syzygy tablebases
+- Time management that follows how stable the best move is, how many nodes it took and whether the score is falling
+
+**Evaluation: Sentinel Plus**
+- 12,288 inputs (16 king buckets, mirrored) and 1,024 neurons per side: 768 shared by every king position and 256 for
+  the king buckets
+- A pawn network and a king-pawn network, cached by pawn structure
+- 32 output buckets by piece count and pawn formation
+- The Plus branch: two hidden layers of 32 neurons on the same inputs, with a correction for each bucket
+
+The older handcrafted evaluation is still in `src/eval.cpp`. It is not used for play.
+
+## Originality
+
+- **Code:** written from scratch with AI assistance. Ideas and some code came from my earlier engines, NARC Singularity
+  and AngrySanta. The tablebase code is Fathom.
+- **Network:** my own architecture and trainer. Sentinel Plus was not started from random weights: training continued
+  from the Sentinel network of NARC Singularity 6.1, which was trained from scratch.
+- **Training data:** 1.29 billion positions.
+
+| Source | Positions | Evaluations by |
+|---|--:|---|
+| My engines' own data (self-play, engine games and Lichess games) | 269.9M | NARC and my other engines |
+| Lichess games, from the Lichess fishnet evaluations (CC0) | 1,000.0M | **Stockfish**, rescaled |
+| Leela Chess Zero self-play, test80 and test91 (ODbL) | 15.1M | **Leela Chess Zero** |
+| Self-play games of my Antares engine | 5.2M | the engine itself |
+
+So most of the positions carry Stockfish evaluations.
 
 ## Versions
 
+| Engine | CCRL Blitz (my estimate) | CCRL 40/15 |
+|---|---|---|
+| NARC Engine | 2950 | not submitted |
+| NARC NEXT 4.1 | 3400 | 3320 |
+| NARC Atlas 4.5 | 3500 | private version |
+| NARC Genesys 5.1 | 3608 | 3419 (provisional) |
+| NARC Singularity 6.1 | 3643 | not rated yet |
+| NARC Sentry 7.5 | not measured yet | not rated yet |
 
-The version 4.1 (NARC NEXT version) has a rating of 3321 according to the  CCRL 40/15 list. 
-The version 5.1 (NARC Genesys version ) has a provisional rating of 3419 and it is stil being tested by CCRL
-The version 5.5 (NARC Genesys without bugs) is the bug fixed version of 5.1, it has the same strength as 5.1 in STC but 
-about 100 points stronger in very long time controls (Specially in slow blitz and Rapid). This is due to the fact that earlier 5.1 
-version judges the completely drawn endgames incorrectly and blunders the game away. 
-The version 6.1 (NARC Singularity 6.1) is the current strongest version, Not yet tested. 
-
-
-| Engine | Rating (CCRL Blitz) | Official CCRL (40/15) rating |
-|---|---|---| 
-| `NARC Engine` | 2950 (approx)  | Not published for Testing |
-| `NARC NEXT 4.1 ` | 3400 (approx) | 3320 (rank #168 )| 
-| `NARC Atlas 4.5` | 3500 (approx) | Private | 
-| `NARC Genesys 5.1 ` | 3608 (approx)| 3419 (provisional) | 
-| `NARC Singularity 6.1 ` | 3643 (approx) | ______| 
-
-
-## Tournament: the NARC family, head to head
-
-A round-robin tournament between every major NARC version and the NARC derivatives AngrySanta, DarkReality and
-CeylonDemon. Every engine in this tournament is a NARC version or a NARC derivative.
-
-- **Format:** round robin, 13 engines, 4 games per pairing, 312 games
-- **Time control:** blitz, 30 seconds + 1 second per move (Arena "Blitz 0:30/1")
-- **Hardware:** Intel Core i7-6600U @ 2.60 GHz, 8 GB RAM, Windows 10 64-bit
-- **GUI:** Arena
-
-### Final standings
-
-| # | Engine | Score | % | Won | Lost | Drawn | S-B |
-|--:|---|--:|--:|--:|--:|--:|--:|
-| 1 | AngrySanta 1.1.1 | 37.0/48 | 77.1 | 27 | 1 | 20 | 756.75 |
-| 2 | NARC Sentry 7.0 | 34.0/48 | 70.8 | 20 | 0 | 28 | 716.25 |
-| 3 | NARC Singularity 6.1 | 32.5/48 | 67.7 | 17 | 0 | 31 | 681.75 |
-| 4 | NARC Sentinel 6.0 | 32.5/48 | 67.7 | 20 | 3 | 25 | 643.75 |
-| 5 | NARC Genesys 5.1 | 32.0/48 | 66.7 | 18 | 2 | 28 | 659.50 |
-| 6 | NARC Genesys 5.0 | 29.5/48 | 61.5 | 15 | 4 | 29 | 584.75 |
-| 7 | NARC Genesys 5.5 | 27.0/48 | 56.2 | 12 | 6 | 30 | 552.00 |
-| 8 | DarkReality 0.4.8 | 25.0/48 | 52.1 | 13 | 11 | 24 | 485.75 |
-| 9 | NARC Atlas 1.2 | 19.0/48 | 39.6 | 8 | 18 | 22 | 337.25 |
-| 10 | CeylonDemon 3.3 (BMI2) | 16.0/48 | 33.3 | 7 | 23 | 18 | 240.25 |
-| 11 | CeylonDemon (AVX2) | 14.5/48 | 30.2 | 7 | 26 | 15 | 238.25 |
-| 12 | NARC NEXT 4.1 | 12.0/48 | 25.0 | 5 | 29 | 14 | 201.00 |
-| 13 | NARC Engine | 1.0/48 | 2.1 | 0 | 46 | 2 | 20.75 |
-
-S-B is the Sonneborn-Berger tie-break score.
-
-### Crosstable
-
-Points scored by the row engine against the column engine, out of 4 games.
-
-| # | Engine | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 |
-|--:|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
-| 1 | AngrySanta 1.1.1 | — | 2 | 2 | 2½ | 1½ | 3 | 3 | 3 | 4 | 4 | 4 | 4 | 4 |
-| 2 | NARC Sentry 7.0 | 2 | — | 2 | 3 | 2 | 2 | 3 | 2½ | 3½ | 3½ | 3½ | 3 | 4 |
-| 3 | NARC Singularity 6.1 | 2 | 2 | — | 2 | 2½ | 2½ | 2 | 3 | 2 | 3½ | 4 | 3 | 4 |
-| 4 | NARC Sentinel 6.0 | 1½ | 1 | 2 | — | 2 | 2 | 2½ | 3 | 3 | 4 | 3½ | 4 | 4 |
-| 5 | NARC Genesys 5.1 | 2½ | 2 | 1½ | 2 | — | 2 | 2 | 2½ | 3 | 3½ | 3½ | 3½ | 4 |
-| 6 | NARC Genesys 5.0 | 1 | 2 | 1½ | 2 | 2 | — | 2 | 1½ | 3 | 4 | 3 | 3½ | 4 |
-| 7 | NARC Genesys 5.5 | 1 | 1 | 2 | 1½ | 2 | 2 | — | 3 | 2½ | 2½ | 2½ | 3½ | 3½ |
-| 8 | DarkReality 0.4.8 | 1 | 1½ | 1 | 1 | 1½ | 2½ | 1 | — | 3½ | 2½ | 3 | 2½ | 4 |
-| 9 | NARC Atlas 1.2 | 0 | ½ | 2 | 1 | 1 | 1 | 1½ | ½ | — | 2 | 2½ | 3 | 4 |
-| 10 | CeylonDemon 3.3 (BMI2) | 0 | ½ | ½ | 0 | ½ | 0 | 1½ | 1½ | 2 | — | 2 | 3½ | 4 |
-| 11 | CeylonDemon (AVX2) | 0 | ½ | 0 | ½ | ½ | 1 | 1½ | 1 | 1½ | 2 | — | 2½ | 3½ |
-| 12 | NARC NEXT 4.1 | 0 | 1 | 1 | 0 | ½ | ½ | ½ | 1½ | 1 | ½ | 1½ | — | 4 |
-| 13 | NARC Engine | 0 | 0 | 0 | 0 | 0 | 0 | ½ | 0 | 0 | 0 | ½ | 0 | — |
-
-With only 4 games per pairing, the gaps between neighbouring engines are well within the statistical noise; this
-table shows the overall progression of the NARC versions rather than precise Elo differences.
-
-
-## Originality (Version 6.1)
-
-- **Code** :- Original engine created from sratch with the help of AI assistance. In 2026 this would be the new normal for chess engine development and I found that most of the top engines, now use AI assistance for the development(Also found that authors of those engines don't disclose AI usage in their readMes, and some actively trying to hide the AI usage)
-- **Contribution** :-  All the decisions that led to the strength gain since version 4.1 are all mine and a result of my own experimental work. 
-- **NNUE** :- Trained from sratch starting from random weights , using my own trainer and a NNUE architecture that I came up with. 
-- **Dataset(Latest 6.1 version)** :- Custom 1.2B dataset. 
-   It contains 
-    1. Engines own Selfplay games ( HCE version upto NARC Genesys)  
-    2. Positions from Engine games, which were relabelled by previous versions of NARC engine
-    3. Positions labelled by CeylonDemon engine and its development versions.
-    4. LIchess game positions (Human games), they were relabelled by NARC Engine.
-    5. Lichess game positions (Human games) which were annotated by stockfish. 
-    (This portion of the dataset was only rescaled by NARC engine, leaving stockfish annotations as it is  ) 
-
-
-
-## NNUE Architecture
-
-I tested over 20 different NNUE architectures since the start of this project.
-I came up with the following architecture incrementally as a result of patching 
-the weaknesses of each version of the engine.
-
-One of the main objectives of this project is to find the most efficient 
-NNUE architecture for a limited dataset and the following is the best one so
-far (which works with dataset composition created for this project). 
-
-The effectiveness of the architecture directly linked to the dataset composition
-so, it is unsure about the effectiveness of this architecture on other dataset 
-compositions. 
-
-|
-<img src="assets/Sentinel_arch.png" alt="NARC Engine logo" width="854" height="775">
-
-
-
-### UCI options
-
-| Option        | Default   | Meaning                                   |
-|---------------|-----------|-------------------------------------------|
-| Threads       | 1         | Search threads — set to your core count   |
-| Hash          | 256       | Transposition table size (MB)             |
-
+The [6.1 README](https://github.com/Madushan996/NARC/blob/v6.1/README.md) has the changes up to 6.1 and the
+tournament between the NARC versions and their derivatives.
 
 ## Credits
 
-- Stockfish ([official-stockfish/Stockfish](https://github.com/official-stockfish/Stockfish), GPL-3.0): the
-  transposition-table replacement scheme (three 10-byte entries per 32-byte bucket, generation ageing) and the
-  static exchange evaluation (`see_ge`) follow Stockfish's design; they are re-implemented in my own code.
-
-- Piece-square table values: the public **PeSTO** tables by **Ronald Friederich**
-  (RofChade).
-  
-- Data credit: the Lichess fishnet-evals licence (CC0) 
-
-- [Chess Programming Wiki](https://www.chessprogramming.org/Perft_Results).
+- [Fathom](https://github.com/jdart1/Fathom) by Ronald de Man, basil00 and Jon Dart (MIT), in `src/fathom`
+- [Stockfish](https://github.com/official-stockfish/Stockfish) (GPL-3.0), for the evaluations in the Lichess data
+- [Lichess](https://database.lichess.org/) for its games and evaluations (CC0)
+- [Leela Chess Zero](https://lczero.org/) for its training data (ODbL 1.0)
+- Marcel van Kervinck for the cuckoo repetition tables
+- PeSTO piece-square tables by Ronald Friederich, in the handcrafted evaluation
+- [Chess Programming Wiki](https://www.chessprogramming.org/)
 
 ## License
 
-NARC Series of Engines are free software under the GNU General Public License v3 or later. See See [LICENSE](LICENSE).
+NARC Sentry is free software under the GNU General Public License v3. See [LICENSE](LICENSE).

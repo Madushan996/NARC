@@ -1,6 +1,13 @@
-build/
+narc-sentry
+narc-sentry_debug
+narc-sentry-*-linux-*
+tuner
+datagen
+tuned.txt
 *.exe
-/narc-genesys
-/narc-singularity
+*.o
+build/
 release/
+data/
+.vscode/
 __pycache__/
