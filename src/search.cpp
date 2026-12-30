@@ -139,7 +139,21 @@ Searcher::Searcher(int id, SharedSearch& shared)
     : id_(id), shared_(shared), stop_flag_(shared.stop), limits_(shared.limits), options_(shared.options),
       tm_(shared.tm) {
     history_.clear();
+#if defined(_WIN32)
     thread_ = std::thread([this] { worker_loop(); });
+#else
+    pthread_attr_t attr;
+    pthread_attr_init(&attr);
+    pthread_attr_setstacksize(&attr, size_t(64) << 20);
+    if (pthread_create(&thread_, &attr, [](void* self) -> void* {
+            static_cast<Searcher*>(self)->worker_loop();
+            return nullptr;
+        }, this) != 0) {
+        std::fprintf(stderr, "info string cannot create a search thread\n");
+        std::abort();
+    }
+    pthread_attr_destroy(&attr);
+#endif
 }
 
 Searcher::~Searcher() {
@@ -150,7 +164,11 @@ Searcher::~Searcher() {
         quit_ = true;
     }
     cv_.notify_all();
+#if defined(_WIN32)
     thread_.join();
+#else
+    pthread_join(thread_, nullptr);
+#endif
 }
 
 void Searcher::worker_loop() {

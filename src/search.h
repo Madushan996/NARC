@@ -11,6 +11,10 @@
 #include <thread>
 #include <vector>
 
+#if !defined(_WIN32)
+#include <pthread.h>
+#endif
+
 #include "history.h"
 #include "nnue.h"
 #include "position.h"
@@ -199,7 +203,11 @@ private:
     Position pos_;
     nnue::Evaluator eval_;
     History history_;
-    std::thread thread_;
+#if defined(_WIN32)
+    std::thread thread_;   // 64 MB stack: build.sh sets the default thread stack size at link time
+#else
+    pthread_t thread_{};   // created with a 64 MB stack (macOS gives new threads only 512 KB)
+#endif
     std::mutex mutex_;
     std::condition_variable cv_;
     bool searching_ = false, quit_ = false;

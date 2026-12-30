@@ -1,5 +1,6 @@
 build/
 *.exe
 /narc-genesys
+/narc-singularity
 release/
 __pycache__/

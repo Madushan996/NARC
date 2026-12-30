@@ -75,14 +75,16 @@ measured at a short time control (8+0.08); results at longer time controls are s
 ## Build
 
 ```bash
-./build.sh native build/narc-genesys.exe   # targets: native, avx512, bmi2 (PEXT), avx2, sse42, generic, debug
-./release.sh                               # every target into release/NARC-Genesys-5.1/, checked and zipped
+./build.sh native build/narc-singularity.exe   # targets: native, avx512, bmi2 (PEXT), avx2, sse42, generic, arm64, debug
+./release.sh                                   # Windows: every x86-64 target into release/NARC-Singularity-6.1/, checked and zipped
 ```
 
-Requires g++ 12 or newer (MSYS2 UCRT64 on Windows). The network `networks/narc-genesys.nnue` (DRNNUE03,
-768 x 16 king buckets -> 1024 x 2 -> 8 output buckets, trained on 249M positions) is embedded in the executable;
-`NET=<file>` picks another. Networks of any hidden width of 256, 512, 768 or 1024 load with `EvalFile`, so 5.0's
-network still works.
+Requires g++ 12 or newer (MSYS2 UCRT64 on Windows) or Apple clang on macOS. The `arm64` target has no SIMD evaluation
+code yet, so it is slower. Every build must give the same signature: `bench 12` = 1,048,492 nodes.
+
+The network `networks/narc-sentinel.nnue` (DRNNUE08, Sentinel, trained on 1.27B positions) is embedded in the
+executable; `NET=<file>` picks another. 5.1's network (`networks/narc-genesys.nnue`, DRNNUE03) still loads with
+`EvalFile`.
 
 
 ## Versions

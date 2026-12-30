@@ -15,13 +15,19 @@
 #ifndef NARC_NET
 #define NARC_NET "networks/default.nnue"
 #endif
+// Mach-O (macOS) has no .rodata section and prefixes C symbol names with an underscore.
 #if defined(_WIN32)
 #define NARC_RODATA ".section .rdata,\"dr\"\n"
+#define NARC_SYM ""
+#elif defined(__APPLE__)
+#define NARC_RODATA ".section __DATA,__const\n"
+#define NARC_SYM "_"
 #else
 #define NARC_RODATA ".section .rodata\n"
+#define NARC_SYM ""
 #endif
-asm(NARC_RODATA ".balign 64\n.global narc_net_data\nnarc_net_data:\n.incbin \"" NARC_NET
-    "\"\n.global narc_net_end\nnarc_net_end:\n.byte 0\n.text\n");
+asm(NARC_RODATA ".p2align 6\n.globl " NARC_SYM "narc_net_data\n" NARC_SYM "narc_net_data:\n.incbin \"" NARC_NET
+    "\"\n.globl " NARC_SYM "narc_net_end\n" NARC_SYM "narc_net_end:\n.byte 0\n.text\n");
 extern "C" const unsigned char narc_net_data[];
 extern "C" const unsigned char narc_net_end[];
 

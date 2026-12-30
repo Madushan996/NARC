@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Builds NARC Singularity with g++ (MSYS2 UCRT64 on Windows, any g++ >= 12 elsewhere).
+# Builds NARC Singularity with g++ (MSYS2 UCRT64 on Windows, any g++ >= 12 on Linux) or Apple clang (macOS).
 #   ./build.sh [target] [output]
 # Targets: native, avx512 (x86-64-v4 + PEXT), bmi2 (x86-64-v3 + PEXT sliders; Intel Haswell+, AMD Zen 3+),
-#          avx2 (x86-64-v3, magic sliders; best for AMD Zen 1/2), sse42 (x86-64-v2), generic (any x86-64), debug.
+#          avx2 (x86-64-v3, magic sliders; best for AMD Zen 1/2), sse42 (x86-64-v2), generic (any x86-64),
+#          arm64 (Apple Silicon on macOS, ARMv8-A elsewhere; no SIMD evaluation code yet), debug.
 set -euo pipefail
 cd "$(dirname "$0")"
 [ -d /c/msys64/ucrt64/bin ] && export PATH="/c/msys64/ucrt64/bin:$PATH"
@@ -17,10 +18,14 @@ case "$TARGET" in
   avx2) ARCH="-march=x86-64-v3" ;;
   sse42) ARCH="-march=x86-64-v2" ;;
   generic) ARCH="-march=x86-64" ;;
+  arm64) if [ "$(uname -s)" = Darwin ]; then ARCH="-arch arm64 -mcpu=apple-m1"; else ARCH="-march=armv8-a"; fi ;;
   debug) ARCH="-march=native -O0 -g -fsanitize=undefined -D_GLIBCXX_ASSERTIONS" ;;
   *) echo "unknown target '$TARGET'" >&2; exit 1 ;;
 esac
 OPT="-O3 -flto=auto -DNDEBUG"
+[ "$(uname -s)" = Darwin ] && OPT="-O3 -flto -DNDEBUG"   # Apple clang
+# x86-64 targets on an Apple Silicon Mac are cross-compiled
+[ "$(uname -s)" = Darwin ] && [ "$TARGET" != arm64 ] && [ "$(uname -m)" = arm64 ] && ARCH="-arch x86_64 $ARCH"
 [ "$TARGET" = debug ] && OPT=""
 STATIC="-static"
 case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) STATIC="-static -Wl,--stack,67108864" ;; esac   # 64 MB thread stacks
@@ -38,7 +43,7 @@ CC=${CC:-gcc}
 mkdir -p build
 TBOBJ="build/tbprobe-$TARGET.o"
 # shellcheck disable=SC2086
-"$CC" -std=gnu11 -w ${OPT/-flto=auto/} $ARCH -Isrc/fathom -c src/fathom/tbprobe.c -o "$TBOBJ"
+"$CC" -std=gnu11 -w $(echo "$OPT" | sed 's/-flto[^ ]*//') $ARCH -Isrc/fathom -c src/fathom/tbprobe.c -o "$TBOBJ"
 # shellcheck disable=SC2086
 "$CXX" -std=c++20 -Wall -Wextra -pthread $OPT $ARCH -Isrc/fathom -DNARC_NET=\"$NET\" -DNARC_TAG=\"${TAG:-}\" src/*.cpp "$TBOBJ" $RES -o "$OUT" $STATIC
 echo "built $OUT ($TARGET)"
