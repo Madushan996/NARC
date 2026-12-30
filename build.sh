@@ -33,6 +33,12 @@ if [ "$TARGET" != debug ] && command -v windres >/dev/null 2>&1 && [ -n "$(echo 
   windres -O coff -I assets assets/narc-genesys.rc -o build/narc_res.o   # icon and version information
   RES=build/narc_res.o
 fi
+# Syzygy probing (Fathom, C): compiled on its own, one object per target
+CC=${CC:-gcc}
+mkdir -p build
+TBOBJ="build/tbprobe-$TARGET.o"
 # shellcheck disable=SC2086
-"$CXX" -std=c++20 -Wall -Wextra -pthread $OPT $ARCH -DNARC_NET=\"$NET\" -DNARC_TAG=\"${TAG:-}\" src/*.cpp $RES -o "$OUT" $STATIC
+"$CC" -std=gnu11 -w ${OPT/-flto=auto/} $ARCH -Isrc/fathom -c src/fathom/tbprobe.c -o "$TBOBJ"
+# shellcheck disable=SC2086
+"$CXX" -std=c++20 -Wall -Wextra -pthread $OPT $ARCH -Isrc/fathom -DNARC_NET=\"$NET\" -DNARC_TAG=\"${TAG:-}\" src/*.cpp "$TBOBJ" $RES -o "$OUT" $STATIC
 echo "built $OUT ($TARGET)"

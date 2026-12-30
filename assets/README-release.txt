@@ -1,6 +1,16 @@
 NARC Genesys @VERSION@
 UCI chess engine written in C++ by Madushan Dissanayake, Sri Lanka.
-The fifth generation of the NARC engines (previous release: NARC Genesys 5.0; before it, NARC NEXT 4.1).
+The fifth generation of the NARC engines (previous releases: NARC Genesys 5.2, 5.1 and 5.0; before them, NARC NEXT 4.1).
+Version 5.5: the 5.2 engine (long-time-control fixes, Syzygy support) with a new network, Pawn-Lane (DRNNUE07).
+  - a Twin-Lane first layer;
+  - a pawn-structure lane, cached by pawn key;
+  - 32 output buckets by piece count and pawn formation;
+  - no hidden layers, so it is faster than 5.2's TLH network.
+It was trained on 270M positions, every label from my own engines.
+Results at 8+0.08:
+  - +11.5 +- 10.0 Elo against NARC Genesys 5.1 (SPRT, 1,396 games);
+  - +17.2 +- 11.8 against the threat-input TLH network (SPRT, 932 games);
+  - about 3601 +- 10 on the CCRL Blitz scale (5.1: 3608, 5.2: 3604 in the same gauntlet).
 
 Which executable?
   NARC-Genesys-@VERSION@-avx512.exe   CPUs with AVX-512 (Intel Ice Lake / Rocket Lake and newer server or
@@ -12,17 +22,20 @@ Which executable?
   NARC-Genesys-@VERSION@-generic.exe  any x86-64 CPU. Slowest; use it if no other build starts.
 If unsure, try bmi2 first; if it closes at once or the GUI reports an error, go down the list.
 
-The NNUE network is embedded in each executable; no other files are needed. Since 5.1 the network is four times
-wider (25 MB); it runs fastest on CPUs with a large cache.
+The NNUE network is embedded in each executable; no other files are needed. The network (7.7 MB) is a third of
+the size of 5.1's (25 MB), so it depends less on the CPU cache.
 NARC Genesys has no GUI of its own: add it to a UCI chess GUI such as Arena, Cute Chess, Banksia or En Croissant.
 The .bmp next to each executable is its logo for Arena; the banner and icon are in logo\, and the icon is
 embedded in each .exe.
 
 UCI options
-  Hash            transposition table size in MB (default 16)
+  Hash            transposition table size in MB (default 256; bench always uses 16)
   Threads         search threads (default 1; more threads use Lazy SMP)
   Move Overhead   milliseconds kept back per move for GUI or network delay (default 10)
   EvalFile        <embedded> (default) or the path of another .nnue network in the same format
+  SyzygyPath      folder(s) with Syzygy tablebase files (.rtbw/.rtbz), ";"-separated (default <empty> = none)
+  SyzygyProbeLimit  probe only positions with at most this many pieces (default 7)
+  SyzygyProbeDepth  minimum depth for probing at the largest piece count (default 1)
 
 Command line
   NARC-Genesys-@VERSION@-bmi2.exe bench [depth]    fixed-depth benchmark (signature: @BENCH@ nodes at depth 12)
